@@ -1,5 +1,6 @@
-import { View, Text } from "react-native";
-import { Tabs } from "expo-router";
+import { useEffect } from "react";
+import { View, Text, BackHandler, Alert } from "react-native";
+import { Tabs, router } from "expo-router";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { GameProvider } from "../contexts/GameContext";
@@ -9,9 +10,34 @@ import PreGameOverlay from "../components/PreGameOverlay";
 import LocationSync from "../components/LocationSync";
 
 export default function RootLayout() {
-    const { role, sessionId } = useSession();
+    const { role, sessionId, leaveSession } = useSession();
     const isHider = role === 'hider';
     const isSeeker = role === 'seeker';
+
+    useEffect(() => {
+        if (!sessionId) return;
+        const handler = () => {
+            Alert.alert(
+                'Sair da sessão?',
+                'Você quer mesmo sair da sessão atual?',
+                [
+                    { text: 'Cancelar', style: 'cancel' },
+                    {
+                        text: 'Sair',
+                        style: 'destructive',
+                        onPress: async () => {
+                            await leaveSession();
+                            router.replace('/');
+                        },
+                    },
+                ],
+                { cancelable: true },
+            );
+            return true;
+        };
+        const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
+        return () => subscription.remove();
+    }, [sessionId, leaveSession]);
 
     return (
         <GameProvider>
@@ -60,6 +86,15 @@ export default function RootLayout() {
                             title: "Respostas",
                             headerShown: true,
                             tabBarIcon: () => <FontAwesome6 name="reply" size={24} color="#727272" />,
+                        }}
+                    />
+                    <Tabs.Screen
+                        name="maldicoes"
+                        options={{
+                            title: "Maldições",
+                            headerShown: true,
+                            href: isHider ? null : "/maldicoes",
+                            tabBarIcon: () => <MaterialCommunityIcons name="skull-crossbones" size={24} color="#727272" />,
                         }}
                     />
                     <Tabs.Screen

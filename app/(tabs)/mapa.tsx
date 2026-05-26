@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, Text, Button, Alert, Linking, AppState, AppStateStatus } from 'react-native';
+import { StyleSheet, View, Text, Alert, Linking, AppState, AppStateStatus } from 'react-native';
 import MapView, { Circle, Marker, Polygon, LatLng } from 'react-native-maps';
 import * as Location from 'expo-location';
-import * as turf from '@turf/turf';
 import { carregarLimitesCuritiba, pontoDentroDoPoligono } from '../utils/curitibaBoundary';
 import { useSession } from '../contexts/SessionContext';
 
@@ -31,9 +30,7 @@ export default function MecanicaRadar() {
   const watcherRef = useRef<Location.LocationSubscription | null>(null);
   const appState = useRef(AppState.currentState);
 
-  const RAIO_RADAR_METROS = 500;
-  const [radarAtivo, setRadarAtivo] = useState(false);
-  const [resposta, setResposta] = useState<string | null>(null);
+  const RAIO_SEEKER_METROS = 500;
 
   useEffect(() => {
     (async () => {
@@ -140,19 +137,6 @@ export default function MecanicaRadar() {
     }
   }, [limiteCuritiba, userLocation]);
 
-  const responderPergunta = () => {
-    if (!userLocation) return;
-    const pontoSeeker = turf.point([userLocation.longitude, userLocation.latitude]);
-    const pontoHider = turf.point([userLocation.longitude, userLocation.latitude]);
-    const distanciaMetros = turf.distance(pontoSeeker, pontoHider, { units: 'kilometers' }) * 1000;
-    setResposta(
-      distanciaMetros <= RAIO_RADAR_METROS
-        ? 'ACERTO! O Hider está dentro do radar.'
-        : 'ERRO! O Hider está fora do radar.',
-    );
-    setRadarAtivo(true);
-  };
-
   return (
     <View style={styles.container}>
       <MapView
@@ -196,36 +180,31 @@ export default function MecanicaRadar() {
           />
         ))}
 
-        {radarAtivo && userLocation && (
-          <Circle
-            center={userLocation}
-            radius={RAIO_RADAR_METROS}
-            fillColor="rgba(255, 165, 0, 0.4)"
-            strokeColor="orange"
-          />
-        )}
+        {role === 'hider' && otherPlayers
+          .filter((p) => p.role === 'seeker')
+          .map((p) => (
+            <Circle
+              key={`circle-${p.playerId}`}
+              center={{ latitude: p.lat, longitude: p.lng }}
+              radius={RAIO_SEEKER_METROS}
+              fillColor="rgba(70, 108, 188, 0.18)"
+              strokeColor="rgba(70, 108, 188, 0.8)"
+              strokeWidth={2}
+            />
+          ))}
       </MapView>
 
-      <View style={styles.painelDeControle}>
-        {carregandoLimite && <Text style={styles.texto}>Carregando limites de Curitiba...</Text>}
-        {carregandoLocalizacao && <Text style={styles.texto}>Obtendo localização...</Text>}
-
-        {foraDaArea && (
-          <Text style={styles.aviso}>
-            Você está fora da área de Curitiba. Volte para o limite verde para jogar.
-          </Text>
-        )}
-
-        <Text style={styles.texto}>Pergunta: Hider, você está a {RAIO_RADAR_METROS}m de mim?</Text>
-
-        <Button
-          title="Hider: Enviar Resposta"
-          onPress={responderPergunta}
-          disabled={!userLocation || foraDaArea || !limiteCuritiba}
-        />
-
-        {resposta && <Text style={styles.resultado}>{resposta}</Text>}
-      </View>
+      {(carregandoLimite || carregandoLocalizacao || foraDaArea) && (
+        <View style={styles.painelDeControle}>
+          {carregandoLimite && <Text style={styles.texto}>Carregando limites de Curitiba...</Text>}
+          {carregandoLocalizacao && <Text style={styles.texto}>Obtendo localização...</Text>}
+          {foraDaArea && (
+            <Text style={styles.aviso}>
+              Você está fora da área de Curitiba. Volte para o limite verde para jogar.
+            </Text>
+          )}
+        </View>
+      )}
     </View>
   );
 }

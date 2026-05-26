@@ -32,7 +32,6 @@ export const THERMOMETER_QUESTIONS: QuestionItem[] = [
 ];
 
 export const RADAR_QUESTIONS: QuestionItem[] = [
-    { text: "500 M", description: "Você está a 500 M de distância de mim?" },
     { text: "1 KM", description: "Você está a 1 KM de distância de mim?" },
     { text: "2 KM", description: "Você está a 2 KM de distância de mim?" },
     { text: "4 KM", description: "Você está a 4 KM de distância de mim?" },

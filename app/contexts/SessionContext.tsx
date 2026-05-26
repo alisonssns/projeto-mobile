@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
-import { ref, set, get, update, child, onValue, push } from 'firebase/database';
+import { ref, set, get, update, child, onValue, push, remove } from 'firebase/database';
 import { database } from '../../firebaseConfig';
 import { getOrCreatePlayerId } from '../utils/playerId';
 
@@ -56,6 +56,7 @@ type SessionCtx = {
     askQuestion: (data: { categoryTitle: string; categoryColor: string; index: number; seekerInput?: string }) => Promise<string | null>;
     answerQuestion: (questionId: string, answer: string) => Promise<void>;
     reportUsedCard: (cardId: number, isCurse: boolean) => Promise<string | null>;
+    deleteUsedCard: (id: string) => Promise<void>;
     updateLocation: (lat: number, lng: number) => Promise<void>;
 };
 
@@ -268,6 +269,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
     }, [sessionId]);
 
+    const deleteUsedCard = useCallback(async (id: string) => {
+        if (!sessionId) return;
+        try {
+            await remove(ref(database, `sessoes/${sessionId}/cartas_usadas/${id}`));
+        } catch (err) {
+            console.error('[Session] deleteUsedCard error', err);
+        }
+    }, [sessionId]);
+
     const updateLocation = useCallback(async (lat: number, lng: number) => {
         if (!sessionId || !playerId) return;
         const me = players[playerId];
@@ -311,7 +321,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         sessionId, playerId, playerName, role, status, hiderTime, players,
         questions, usedCards, locations,
         createSession, joinSession, leaveSession, startGame,
-        askQuestion, answerQuestion, reportUsedCard, updateLocation,
+        askQuestion, answerQuestion, reportUsedCard, deleteUsedCard, updateLocation,
     };
 
     return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

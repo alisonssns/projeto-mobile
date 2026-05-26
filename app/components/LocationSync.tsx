@@ -8,7 +8,8 @@ export default function LocationSync() {
     const { sessionId, status, updateLocation } = useSession();
 
     useEffect(() => {
-        if (!sessionId || status !== 'playing') return;
+        if (!sessionId) return;
+        void status;
 
         let cancelled = false;
         let intervalId: ReturnType<typeof setInterval> | null = null;
