@@ -10,7 +10,7 @@ import PreGameOverlay from "../components/PreGameOverlay";
 import LocationSync from "../components/LocationSync";
 
 export default function RootLayout() {
-    const { role, sessionId, leaveSession } = useSession();
+    const { role, sessionId, status, leaveSession } = useSession();
     const isHider = role === 'hider';
     const isSeeker = role === 'seeker';
 
@@ -38,6 +38,22 @@ export default function RootLayout() {
         const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
         return () => subscription.remove();
     }, [sessionId, leaveSession]);
+
+    useEffect(() => {
+        if (status !== 'finished' || !sessionId) return;
+        Alert.alert(
+            'Fim de Jogo',
+            role === 'hider' ? 'Você foi encontrado!' : 'O Hider foi encontrado!',
+            [{
+                text: 'Voltar ao Lobby',
+                onPress: async () => {
+                    await leaveSession();
+                    router.replace('/');
+                },
+            }],
+            { cancelable: false },
+        );
+    }, [status, sessionId, role, leaveSession]);
 
     return (
         <GameProvider>
@@ -67,7 +83,7 @@ export default function RootLayout() {
                         name="mapa"
                         options={{
                             title: "Mapa",
-                            headerShown: true,
+                            headerShown: false,
                             tabBarIcon: () => <FontAwesome6 name="map" size={24} color="#727272" />,
                         }}
                     />
@@ -75,7 +91,7 @@ export default function RootLayout() {
                         name="perguntas"
                         options={{
                             title: "Perguntas",
-                            headerShown: true,
+                            headerShown: false,
                             href: isHider ? null : "/perguntas",
                             tabBarIcon: () => <FontAwesome6 name="question" size={24} color="#727272" />,
                         }}
@@ -84,7 +100,7 @@ export default function RootLayout() {
                         name="respostas"
                         options={{
                             title: "Respostas",
-                            headerShown: true,
+                            headerShown: false,
                             tabBarIcon: () => <FontAwesome6 name="reply" size={24} color="#727272" />,
                         }}
                     />
@@ -92,7 +108,7 @@ export default function RootLayout() {
                         name="maldicoes"
                         options={{
                             title: "Maldições",
-                            headerShown: true,
+                            headerShown: false,
                             href: isHider ? null : "/maldicoes",
                             tabBarIcon: () => <MaterialCommunityIcons name="skull-crossbones" size={24} color="#727272" />,
                         }}
@@ -101,7 +117,7 @@ export default function RootLayout() {
                         name="deck"
                         options={{
                             title: "Cartas",
-                            headerShown: true,
+                            headerShown: false,
                             href: isSeeker ? null : "/deck",
                             tabBarIcon: () => <MaterialCommunityIcons name="cards" size={24} color="#727272" />,
                         }}

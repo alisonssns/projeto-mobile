@@ -37,6 +37,12 @@ export type RemoteLocation = {
 
 export type RemotePlayer = { name: string; role: Role };
 
+export type FindRequest = {
+    seekerId: string;
+    seekerName: string;
+    timestamp: number;
+};
+
 type SessionCtx = {
     sessionId: string | null;
     playerId: string | null;
@@ -48,11 +54,14 @@ type SessionCtx = {
     questions: RemoteQuestion[];
     usedCards: RemoteUsedCard[];
     locations: RemoteLocation[];
+    findRequest: FindRequest | null;
 
     createSession: (name: string) => Promise<string | null>;
     joinSession: (id: string, name: string, role: Role) => Promise<boolean>;
     leaveSession: () => Promise<void>;
     startGame: () => Promise<void>;
+    claimFound: () => Promise<void>;
+    confirmFound: () => Promise<void>;
     askQuestion: (data: { categoryTitle: string; categoryColor: string; index: number; seekerInput?: string }) => Promise<string | null>;
     answerQuestion: (questionId: string, answer: string) => Promise<void>;
     reportUsedCard: (cardId: number, isCurse: boolean) => Promise<string | null>;
@@ -83,6 +92,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const [questions, setQuestions] = useState<RemoteQuestion[]>([]);
     const [usedCards, setUsedCards] = useState<RemoteUsedCard[]>([]);
     const [locations, setLocations] = useState<RemoteLocation[]>([]);
+    const [findRequest, setFindRequest] = useState<FindRequest | null>(null);
 
     useEffect(() => {
         getOrCreatePlayerId().then(setPlayerId);
@@ -95,6 +105,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             setQuestions([]);
             setUsedCards([]);
             setLocations([]);
+            setFindRequest(null);
             return;
         }
 
@@ -107,6 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 setStatus((data.status as SessionStatus) || 'waiting');
                 setHiderTime(typeof data.hiderTime === 'number' ? data.hiderTime : 300);
                 setPlayers(data.jogadores || {});
+                setFindRequest(data.findRequest || null);
             },
             (err) => console.error('[Session] listener error', err),
         );
@@ -269,6 +281,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
     }, [sessionId]);
 
+    const claimFound = useCallback(async () => {
+        if (!sessionId || !playerId) return;
+        const me = players[playerId];
+        if (!me) return;
+        try {
+            await update(ref(database, `sessoes/${sessionId}`), {
+                findRequest: {
+                    seekerId: playerId,
+                    seekerName: me.name,
+                    timestamp: Date.now(),
+                },
+            });
+        } catch (err) {
+            console.error('[Session] claimFound error', err);
+        }
+    }, [sessionId, playerId, players]);
+
+    const confirmFound = useCallback(async () => {
+        if (!sessionId) return;
+        try {
+            await update(ref(database, `sessoes/${sessionId}`), {
+                status: 'finished',
+                findRequest: null,
+            });
+        } catch (err) {
+            console.error('[Session] confirmFound error', err);
+        }
+    }, [sessionId]);
+
     const deleteUsedCard = useCallback(async (id: string) => {
         if (!sessionId) return;
         try {
@@ -319,8 +360,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     const value: SessionCtx = {
         sessionId, playerId, playerName, role, status, hiderTime, players,
-        questions, usedCards, locations,
+        questions, usedCards, locations, findRequest,
         createSession, joinSession, leaveSession, startGame,
+        claimFound, confirmFound,
         askQuestion, answerQuestion, reportUsedCard, deleteUsedCard, updateLocation,
     };
 

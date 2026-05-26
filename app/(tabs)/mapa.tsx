@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, Text, Alert, Linking, AppState, AppStateStatus } from 'react-native';
+import { StyleSheet, View, Text, Alert, Linking, AppState, AppStateStatus, TouchableOpacity } from 'react-native';
 import MapView, { Circle, Marker, Polygon, LatLng } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { carregarLimitesCuritiba, pontoDentroDoPoligono } from '../utils/curitibaBoundary';
@@ -15,12 +15,25 @@ const OUTER_MASK: LatLng[] = [
 ];
 
 export default function MecanicaRadar() {
-  const { role, playerId, locations } = useSession();
+  const { role, playerId, locations, findRequest, status, claimFound } = useSession();
   const otherPlayers = locations.filter((loc) => {
     if (loc.playerId === playerId) return false;
     if (role === 'seeker' && loc.role === 'hider') return false;
     return true;
   });
+
+  const handleEncontrei = () => {
+    Alert.alert(
+      'Encontrei o Hider?',
+      'Tem certeza? O Hider precisará confirmar para o jogo terminar.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Sim, encontrei', onPress: () => { void claimFound(); } },
+      ],
+    );
+  };
+
+  const aguardandoConfirmacao = role === 'seeker' && findRequest?.seekerId === playerId;
 
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [foraDaArea, setFora] = useState(false);
@@ -205,6 +218,20 @@ export default function MecanicaRadar() {
           )}
         </View>
       )}
+
+      {role === 'seeker' && status === 'playing' && !aguardandoConfirmacao && (
+        <View style={styles.foundBar}>
+          <TouchableOpacity style={styles.foundButton} onPress={handleEncontrei}>
+            <Text style={styles.foundButtonText}>Encontrei o Hider</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {aguardandoConfirmacao && (
+        <View style={styles.waitingBar}>
+          <Text style={styles.waitingBarText}>Aguardando confirmação do Hider…</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -221,4 +248,23 @@ const styles = StyleSheet.create({
   texto: { fontSize: 16, fontWeight: 'bold', textAlign: 'center' },
   aviso: { fontSize: 14, color: 'red', fontWeight: 'bold', textAlign: 'center' },
   resultado: { fontSize: 18, color: 'red', marginTop: 10 },
+  foundBar: {
+    padding: 16,
+    backgroundColor: '#fff',
+  },
+  foundButton: {
+    backgroundColor: '#c14242',
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  foundButtonText: { color: '#fff', fontWeight: '800', fontSize: 16, letterSpacing: 0.5 },
+  waitingBar: {
+    padding: 16,
+    backgroundColor: '#fff8e1',
+    borderTopWidth: 2,
+    borderTopColor: '#ffb22f',
+    alignItems: 'center',
+  },
+  waitingBarText: { color: '#a07000', fontWeight: '700', fontSize: 14 },
 });

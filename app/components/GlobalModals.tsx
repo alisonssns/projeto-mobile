@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, Image, Modal, Pressable, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import { useGame } from '../contexts/GameContext';
+import { useSession } from '../contexts/SessionContext';
 import { CARD_ASSETS } from '../utils/cardsLogic';
 
 export default function GlobalModals() {
@@ -14,12 +15,16 @@ export default function GlobalModals() {
         submitAnswer,
     } = useGame();
 
+    const { role, findRequest, confirmFound } = useSession();
+
     const pendente = perguntasPendentes[0];
     const respondida = perguntasRespondidas[0];
     const curse = cursesPendentes[0];
+    const foundRequestForHider = role === 'hider' && findRequest ? findRequest : null;
 
-    let modalType: 'pendente' | 'respondida' | 'curse' | null = null;
-    if (pendente) modalType = 'pendente';
+    let modalType: 'found' | 'pendente' | 'respondida' | 'curse' | null = null;
+    if (foundRequestForHider) modalType = 'found';
+    else if (pendente) modalType = 'pendente';
     else if (respondida) modalType = 'respondida';
     else if (curse) modalType = 'curse';
 
@@ -63,8 +68,30 @@ export default function GlobalModals() {
             animationType="fade"
             onRequestClose={dismiss}
         >
-            <Pressable style={styles.backdrop} onPress={modalType === 'pendente' ? undefined : dismiss}>
+            <Pressable
+                style={styles.backdrop}
+                onPress={modalType === 'pendente' || modalType === 'found' ? undefined : dismiss}
+            >
                 <Pressable style={styles.content} onPress={(e) => e.stopPropagation()}>
+                    {modalType === 'found' && foundRequestForHider && (
+                        <>
+                            <Text style={[styles.badge, { backgroundColor: '#c14242' }]}>Você foi avistado!</Text>
+                            <Text style={styles.title}>{foundRequestForHider.seekerName} diz</Text>
+                            <Text style={[styles.description, { fontSize: 16, fontStyle: 'normal' }]}>
+                                "Encontrei o Hider!"
+                            </Text>
+                            <Text style={[styles.description, { marginBottom: 16 }]}>
+                                Se foi mesmo encontrado, confirme abaixo para encerrar o jogo.
+                            </Text>
+                            <TouchableOpacity
+                                style={[styles.dismissButton, { backgroundColor: '#c14242' }]}
+                                onPress={() => { void confirmFound(); }}
+                            >
+                                <Text style={styles.dismissText}>Fui Encontrado</Text>
+                            </TouchableOpacity>
+                        </>
+                    )}
+
                     {modalType === 'pendente' && pendente && (
                         <>
                             <Text style={styles.badge}>Pergunta Recebida</Text>
