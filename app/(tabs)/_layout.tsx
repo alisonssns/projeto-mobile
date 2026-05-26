@@ -1,19 +1,40 @@
-import { View } from "react-native";
+import { View, Text } from "react-native";
 import { Tabs } from "expo-router";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { GameProvider } from "../contexts/GameContext";
 import { useSession } from "../contexts/SessionContext";
 import GlobalModals from "../components/GlobalModals";
+import PreGameOverlay from "../components/PreGameOverlay";
 
 export default function RootLayout() {
-    const { role } = useSession();
+    const { role, sessionId } = useSession();
     const isHider = role === 'hider';
     const isSeeker = role === 'seeker';
 
     return (
         <GameProvider>
             <View style={{ flex: 1 }}>
+                {sessionId && (
+                    <View
+                        style={{
+                            backgroundColor: isHider ? '#253141' : '#466cbc',
+                            paddingTop: 36,
+                            paddingBottom: 6,
+                            paddingHorizontal: 12,
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                        }}
+                    >
+                        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>
+                            Sala: {sessionId}
+                        </Text>
+                        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, textTransform: 'uppercase' }}>
+                            {role}
+                        </Text>
+                    </View>
+                )}
                 <Tabs>
                     <Tabs.Screen
                         name="mapa"
@@ -59,6 +80,7 @@ export default function RootLayout() {
                     />
                 </Tabs>
                 <GlobalModals />
+                <PreGameOverlay />
             </View>
         </GameProvider>
     );

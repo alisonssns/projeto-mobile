@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
-import { ref, set, get, update, child, onValue, push, off } from 'firebase/database';
+import { ref, set, get, update, child, onValue, push } from 'firebase/database';
 import { database } from '../../firebaseConfig';
 import { getOrCreatePlayerId } from '../utils/playerId';
 
@@ -12,6 +12,7 @@ export type RemoteQuestion = {
     categoryColor: string;
     index: number;
     askedBy: string;
+    seekerInput?: string;
     status: 'pending' | 'answered';
     answer?: string;
     createdAt: number;
@@ -41,7 +42,8 @@ type SessionCtx = {
     createSession: (name: string) => Promise<string | null>;
     joinSession: (id: string, name: string, role: Role) => Promise<boolean>;
     leaveSession: () => Promise<void>;
-    askQuestion: (data: { categoryTitle: string; categoryColor: string; index: number }) => Promise<string | null>;
+    startGame: () => Promise<void>;
+    askQuestion: (data: { categoryTitle: string; categoryColor: string; index: number; seekerInput?: string }) => Promise<string | null>;
     answerQuestion: (questionId: string, answer: string) => Promise<void>;
     reportUsedCard: (cardId: number, isCurse: boolean) => Promise<string | null>;
 };
@@ -83,40 +85,49 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
 
         const sessionRef = ref(database, `sessoes/${sessionId}`);
-        const sessionUnsub = onValue(sessionRef, (snap) => {
-            const data = snap.val();
-            if (!data) return;
-            setStatus((data.status as SessionStatus) || 'waiting');
-            setHiderTime(typeof data.hiderTime === 'number' ? data.hiderTime : 300);
-            setPlayers(data.jogadores || {});
-        });
+        const sessionUnsub = onValue(
+            sessionRef,
+            (snap) => {
+                const data = snap.val();
+                if (!data) return;
+                setStatus((data.status as SessionStatus) || 'waiting');
+                setHiderTime(typeof data.hiderTime === 'number' ? data.hiderTime : 300);
+                setPlayers(data.jogadores || {});
+            },
+            (err) => console.error('[Session] listener error', err),
+        );
 
         const questionsRef = ref(database, `sessoes/${sessionId}/perguntas`);
-        const questionsUnsub = onValue(questionsRef, (snap) => {
-            const data = snap.val() || {};
-            const list: RemoteQuestion[] = Object.entries(data).map(([id, raw]) => {
-                const v = raw as Omit<RemoteQuestion, 'id'>;
-                return { id, ...v };
-            });
-            list.sort((a, b) => a.createdAt - b.createdAt);
-            setQuestions(list);
-        });
+        const questionsUnsub = onValue(
+            questionsRef,
+            (snap) => {
+                const data = snap.val() || {};
+                const list: RemoteQuestion[] = Object.entries(data).map(([id, raw]) => {
+                    const v = raw as Omit<RemoteQuestion, 'id'>;
+                    return { id, ...v };
+                });
+                list.sort((a, b) => a.createdAt - b.createdAt);
+                setQuestions(list);
+            },
+            (err) => console.error('[Session] perguntas listener error', err),
+        );
 
         const cardsRef = ref(database, `sessoes/${sessionId}/cartas_usadas`);
-        const cardsUnsub = onValue(cardsRef, (snap) => {
-            const data = snap.val() || {};
-            const list: RemoteUsedCard[] = Object.entries(data).map(([id, raw]) => {
-                const v = raw as Omit<RemoteUsedCard, 'id'>;
-                return { id, ...v };
-            });
-            list.sort((a, b) => a.timestamp - b.timestamp);
-            setUsedCards(list);
-        });
+        const cardsUnsub = onValue(
+            cardsRef,
+            (snap) => {
+                const data = snap.val() || {};
+                const list: RemoteUsedCard[] = Object.entries(data).map(([id, raw]) => {
+                    const v = raw as Omit<RemoteUsedCard, 'id'>;
+                    return { id, ...v };
+                });
+                list.sort((a, b) => a.timestamp - b.timestamp);
+                setUsedCards(list);
+            },
+            (err) => console.error('[Session] cartas_usadas listener error', err),
+        );
 
         return () => {
-            off(sessionRef);
-            off(questionsRef);
-            off(cardsRef);
             sessionUnsub();
             questionsUnsub();
             cardsUnsub();
@@ -179,8 +190,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setRole(null);
     }, [sessionId, playerId]);
 
-    const askQuestion = useCallback(async ({ categoryTitle, categoryColor, index }: { categoryTitle: string; categoryColor: string; index: number }): Promise<string | null> => {
-        if (!sessionId || !playerId) return null;
+    const startGame = useCallback(async () => {
+        if (!sessionId) {
+            console.warn('[Session] startGame ignored: no session');
+            return;
+        }
+        try {
+            await update(ref(database, `sessoes/${sessionId}`), { status: 'playing' });
+        } catch (err) {
+            console.error('[Session] startGame error', err);
+        }
+    }, [sessionId]);
+
+    const askQuestion = useCallback(async ({ categoryTitle, categoryColor, index, seekerInput }: { categoryTitle: string; categoryColor: string; index: number; seekerInput?: string }): Promise<string | null> => {
+        if (!sessionId || !playerId) {
+            console.warn('[Session] askQuestion ignored: sessionId or playerId missing', { sessionId, playerId });
+            return null;
+        }
         try {
             const newRef = push(ref(database, `sessoes/${sessionId}/perguntas`));
             await set(newRef, {
@@ -188,27 +214,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 categoryColor,
                 index,
                 askedBy: playerId,
+                seekerInput: seekerInput || '',
                 status: 'pending',
                 createdAt: Date.now(),
             });
             return newRef.key;
-        } catch {
+        } catch (err) {
+            console.error('[Session] askQuestion error', err);
             return null;
         }
     }, [sessionId, playerId]);
 
     const answerQuestion = useCallback(async (questionId: string, answer: string) => {
-        if (!sessionId) return;
+        if (!sessionId) {
+            console.warn('[Session] answerQuestion ignored: no session');
+            return;
+        }
         try {
             await update(ref(database, `sessoes/${sessionId}/perguntas/${questionId}`), {
                 status: 'answered',
                 answer,
             });
-        } catch {}
+        } catch (err) {
+            console.error('[Session] answerQuestion error', err);
+        }
     }, [sessionId]);
 
     const reportUsedCard = useCallback(async (cardId: number, isCurse: boolean): Promise<string | null> => {
-        if (!sessionId || !playerId) return null;
+        if (!sessionId || !playerId) {
+            console.warn('[Session] reportUsedCard ignored: sessionId or playerId missing', { sessionId, playerId });
+            return null;
+        }
         try {
             const newRef = push(ref(database, `sessoes/${sessionId}/cartas_usadas`));
             await set(newRef, {
@@ -218,7 +254,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 timestamp: Date.now(),
             });
             return newRef.key;
-        } catch {
+        } catch (err) {
+            console.error('[Session] reportUsedCard error', err);
             return null;
         }
     }, [sessionId, playerId]);
@@ -226,7 +263,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const value: SessionCtx = {
         sessionId, playerId, playerName, role, status, hiderTime, players,
         questions, usedCards,
-        createSession, joinSession, leaveSession,
+        createSession, joinSession, leaveSession, startGame,
         askQuestion, answerQuestion, reportUsedCard,
     };
 

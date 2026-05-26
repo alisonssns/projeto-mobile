@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { CARD_ASSETS } from '../utils/cardsLogic';
 import {
     MATCHING_QUESTIONS,
@@ -32,6 +32,7 @@ export type PopupQuestion = {
     text?: string;
     label?: string;
     description: string;
+    seekerInput?: string;
 };
 
 export type PopupCurse = {
@@ -63,6 +64,7 @@ function buildPopupFromRemote(rq: RemoteQuestion): PopupQuestion {
         text: item?.text,
         label: item?.label,
         description: item?.description || '',
+        seekerInput: rq.seekerInput,
     };
 }
 
@@ -188,6 +190,35 @@ export function GameProvider({ children }: { children: ReactNode }) {
         });
     }, []);
 
+    const processedQuestionsRef = useRef<Set<string>>(new Set());
+    const drawInitializedRef = useRef(false);
+
+    useEffect(() => {
+        if (role !== 'hider') {
+            processedQuestionsRef.current = new Set();
+            drawInitializedRef.current = false;
+            return;
+        }
+
+        if (!drawInitializedRef.current) {
+            remoteQuestions.forEach((q) => processedQuestionsRef.current.add(q.id));
+            drawInitializedRef.current = true;
+            return;
+        }
+
+        for (const q of remoteQuestions) {
+            if (processedQuestionsRef.current.has(q.id)) continue;
+            processedQuestionsRef.current.add(q.id);
+            const draws =
+                q.categoryTitle === 'MATCHING' ? 1 :
+                q.categoryTitle === 'RADAR' ? 2 :
+                q.categoryTitle === 'PHOTOS' ? 1 : 0;
+            if (draws > 0) {
+                giveRandomCards(draws);
+            }
+        }
+    }, [role, remoteQuestions, giveRandomCards]);
+
     const useCard = useCallback(async (i: number) => {
         setLocalUsedCards((prev) => (prev.includes(i) ? prev : [...prev, i]));
         const isCurse = i >= 12;
@@ -209,6 +240,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 categoryTitle: q.categoryTitle,
                 categoryColor: q.color,
                 index: q.index,
+                seekerInput: q.answer,
             });
         } else {
             setLocalPerguntasRespondidas((prev) => [{ ...q, timestamp: Date.now() }, ...prev]);

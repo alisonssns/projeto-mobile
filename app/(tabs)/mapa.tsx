@@ -72,8 +72,10 @@ export default function MecanicaRadar() {
         accuracy: Location.Accuracy.High,
       });
       const coord = {
-        latitude: posicaoInicial.coords.latitude,
-        longitude: posicaoInicial.coords.longitude,
+        // latitude: posicaoInicial.coords.latitude,
+        // longitude: posicaoInicial.coords.longitude,
+        latitude: -25.4284,
+        longitude: -49.2733
       };
       setUserLocation(coord);
       if (limiteCuritiba) {
@@ -91,8 +93,10 @@ export default function MecanicaRadar() {
         },
         (loc) => {
           const novaCoord = {
-            latitude: loc.coords.latitude,
-            longitude: loc.coords.longitude,
+            latitude: -25.4284,
+            longitude: -49.2733
+            // latitude: loc.coords.latitude,
+            // longitude: loc.coords.longitude,
           };
           setUserLocation(novaCoord);
           if (limiteCuritiba) {

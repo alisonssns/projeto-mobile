@@ -73,6 +73,12 @@ export default function GlobalModals() {
                                 {pendente.label ? ` (${pendente.label})` : ''}
                             </Text>
                             <Text style={styles.description}>{pendente.description}</Text>
+                            {pendente.seekerInput ? (
+                                <View style={styles.seekerInputBox}>
+                                    <Text style={styles.seekerInputLabel}>Resposta do Seeker:</Text>
+                                    <Text style={styles.seekerInputText}>{pendente.seekerInput}</Text>
+                                </View>
+                            ) : null}
                             <TextInput
                                 style={styles.input}
                                 value={answerInput}
@@ -211,6 +217,17 @@ const styles = StyleSheet.create({
     },
     answerLabel: { fontSize: 11, color: '#888', fontWeight: '700' },
     answerText: { fontSize: 16, color: '#222', marginTop: 4 },
+    seekerInputBox: {
+        backgroundColor: '#fff8e1',
+        borderLeftWidth: 4,
+        borderLeftColor: '#ffb22f',
+        padding: 12,
+        borderRadius: 8,
+        width: '100%',
+        marginBottom: 12,
+    },
+    seekerInputLabel: { fontSize: 11, color: '#a07000', fontWeight: '800', textTransform: 'uppercase' },
+    seekerInputText: { fontSize: 15, color: '#222', marginTop: 4, fontWeight: '600' },
     curseImage: { width: 220, height: 320, marginBottom: 12 },
     dismissButton: {
         backgroundColor: '#4a90e2',

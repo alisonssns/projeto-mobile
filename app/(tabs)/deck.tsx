@@ -59,6 +59,7 @@ export default function App() {
 
   const {
     isCardUnlocked,
+    isCardUsed,
     giveRandomCards,
     resetCards,
     useCard,
@@ -70,6 +71,7 @@ export default function App() {
   const category = CATEGORIES.find((c) => c.key === selected)!;
   const visibleCards: number[] = [];
   for (let i = category.start; i <= category.end; i++) {
+    if (isCardUsed(i)) continue;
     visibleCards.push(i);
   }
 
