@@ -33,8 +33,14 @@ export default function RespostasScreen() {
                                     </Text>
                                 </View>
                             </View>
+                            {r.seekerInput ? (
+                                <View style={styles.answerBox}>
+                                    <Text style={styles.answerLabel}>Resposta do Seeker:</Text>
+                                    <Text style={styles.answerText}>{r.seekerInput}</Text>
+                                </View>
+                            ) : null}
                             <View style={styles.answerBox}>
-                                <Text style={styles.answerLabel}>Resposta:</Text>
+                                <Text style={styles.answerLabel}>Resposta do Hider:</Text>
                                 <Text style={styles.answerText}>{r.answer || '—'}</Text>
                             </View>
                         </View>

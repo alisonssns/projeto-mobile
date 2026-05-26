@@ -35,12 +35,13 @@ export default function GlobalModals() {
         else if (modalType === 'curse') dismissCurse();
     };
 
-    const handleHiderAnswer = async () => {
+    const handleHiderAnswer = async (overrideAnswer?: string) => {
+        const answer = overrideAnswer !== undefined ? overrideAnswer : answerInput.trim();
         if (!pendente?.id) {
             dismissPergunta();
             return;
         }
-        await submitAnswer(pendente.id, answerInput.trim());
+        await submitAnswer(pendente.id, answer);
         dismissPergunta();
     };
 
@@ -79,19 +80,38 @@ export default function GlobalModals() {
                                     <Text style={styles.seekerInputText}>{pendente.seekerInput}</Text>
                                 </View>
                             ) : null}
-                            <TextInput
-                                style={styles.input}
-                                value={answerInput}
-                                onChangeText={setAnswerInput}
-                                placeholder="Sua resposta"
-                                placeholderTextColor="#aaa"
-                            />
-                            <TouchableOpacity
-                                style={[styles.dismissButton, { backgroundColor: pendente.color }]}
-                                onPress={handleHiderAnswer}
-                            >
-                                <Text style={styles.dismissText}>Responder</Text>
-                            </TouchableOpacity>
+                            {pendente.categoryTitle === 'RADAR' ? (
+                                <View style={styles.yesNoRow}>
+                                    <TouchableOpacity
+                                        style={[styles.yesNoButton, { backgroundColor: '#c14242' }]}
+                                        onPress={() => handleHiderAnswer('NÃO')}
+                                    >
+                                        <Text style={styles.yesNoText}>NÃO</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={[styles.yesNoButton, { backgroundColor: '#3d9c5e' }]}
+                                        onPress={() => handleHiderAnswer('SIM')}
+                                    >
+                                        <Text style={styles.yesNoText}>SIM</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <>
+                                    <TextInput
+                                        style={styles.input}
+                                        value={answerInput}
+                                        onChangeText={setAnswerInput}
+                                        placeholder="Sua resposta"
+                                        placeholderTextColor="#aaa"
+                                    />
+                                    <TouchableOpacity
+                                        style={[styles.dismissButton, { backgroundColor: pendente.color }]}
+                                        onPress={() => handleHiderAnswer()}
+                                    >
+                                        <Text style={styles.dismissText}>Responder</Text>
+                                    </TouchableOpacity>
+                                </>
+                            )}
                         </>
                     )}
 
@@ -228,6 +248,14 @@ const styles = StyleSheet.create({
     },
     seekerInputLabel: { fontSize: 11, color: '#a07000', fontWeight: '800', textTransform: 'uppercase' },
     seekerInputText: { fontSize: 15, color: '#222', marginTop: 4, fontWeight: '600' },
+    yesNoRow: { flexDirection: 'row', gap: 12, width: '100%' },
+    yesNoButton: {
+        flex: 1,
+        paddingVertical: 14,
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+    yesNoText: { color: '#fff', fontWeight: '800', fontSize: 18, letterSpacing: 1 },
     curseImage: { width: 220, height: 320, marginBottom: 12 },
     dismissButton: {
         backgroundColor: '#4a90e2',

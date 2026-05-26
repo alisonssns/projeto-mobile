@@ -4,6 +4,7 @@ import MapView, { Circle, Marker, Polygon, LatLng } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as turf from '@turf/turf';
 import { carregarLimitesCuritiba, pontoDentroDoPoligono } from '../utils/curitibaBoundary';
+import { useSession } from '../contexts/SessionContext';
 
 const CURITIBA_CENTER = { latitude: -25.4284, longitude: -49.2733 };
 
@@ -15,6 +16,13 @@ const OUTER_MASK: LatLng[] = [
 ];
 
 export default function MecanicaRadar() {
+  const { role, playerId, locations } = useSession();
+  const otherPlayers = locations.filter((loc) => {
+    if (loc.playerId === playerId) return false;
+    if (role === 'seeker' && loc.role === 'hider') return false;
+    return true;
+  });
+
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [foraDaArea, setFora] = useState(false);
   const [carregandoLocalizacao, setCarregando] = useState(true);
@@ -72,10 +80,8 @@ export default function MecanicaRadar() {
         accuracy: Location.Accuracy.High,
       });
       const coord = {
-        // latitude: posicaoInicial.coords.latitude,
-        // longitude: posicaoInicial.coords.longitude,
-        latitude: -25.4284,
-        longitude: -49.2733
+        latitude: posicaoInicial.coords.latitude,
+        longitude: posicaoInicial.coords.longitude,
       };
       setUserLocation(coord);
       if (limiteCuritiba) {
@@ -93,10 +99,8 @@ export default function MecanicaRadar() {
         },
         (loc) => {
           const novaCoord = {
-            latitude: -25.4284,
-            longitude: -49.2733
-            // latitude: loc.coords.latitude,
-            // longitude: loc.coords.longitude,
+            latitude: loc.coords.latitude,
+            longitude: loc.coords.longitude,
           };
           setUserLocation(novaCoord);
           if (limiteCuritiba) {
@@ -181,6 +185,16 @@ export default function MecanicaRadar() {
         {userLocation && (
           <Marker coordinate={userLocation} title="Você" pinColor="blue" />
         )}
+
+        {otherPlayers.map((p) => (
+          <Marker
+            key={p.playerId}
+            coordinate={{ latitude: p.lat, longitude: p.lng }}
+            title={p.name}
+            description={p.role === 'hider' ? 'HIDER' : 'SEEKER'}
+            pinColor={p.role === 'hider' ? 'red' : 'green'}
+          />
+        ))}
 
         {radarAtivo && userLocation && (
           <Circle

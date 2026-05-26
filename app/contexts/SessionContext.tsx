@@ -26,6 +26,15 @@ export type RemoteUsedCard = {
     timestamp: number;
 };
 
+export type RemoteLocation = {
+    playerId: string;
+    name: string;
+    role: Role;
+    lat: number;
+    lng: number;
+    updatedAt: number;
+};
+
 export type RemotePlayer = { name: string; role: Role };
 
 type SessionCtx = {
@@ -38,6 +47,7 @@ type SessionCtx = {
     players: Record<string, RemotePlayer>;
     questions: RemoteQuestion[];
     usedCards: RemoteUsedCard[];
+    locations: RemoteLocation[];
 
     createSession: (name: string) => Promise<string | null>;
     joinSession: (id: string, name: string, role: Role) => Promise<boolean>;
@@ -46,6 +56,7 @@ type SessionCtx = {
     askQuestion: (data: { categoryTitle: string; categoryColor: string; index: number; seekerInput?: string }) => Promise<string | null>;
     answerQuestion: (questionId: string, answer: string) => Promise<void>;
     reportUsedCard: (cardId: number, isCurse: boolean) => Promise<string | null>;
+    updateLocation: (lat: number, lng: number) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionCtx | null>(null);
@@ -70,6 +81,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const [players, setPlayers] = useState<Record<string, RemotePlayer>>({});
     const [questions, setQuestions] = useState<RemoteQuestion[]>([]);
     const [usedCards, setUsedCards] = useState<RemoteUsedCard[]>([]);
+    const [locations, setLocations] = useState<RemoteLocation[]>([]);
 
     useEffect(() => {
         getOrCreatePlayerId().then(setPlayerId);
@@ -81,6 +93,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             setPlayers({});
             setQuestions([]);
             setUsedCards([]);
+            setLocations([]);
             return;
         }
 
@@ -127,10 +140,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             (err) => console.error('[Session] cartas_usadas listener error', err),
         );
 
+        const locationsRef = ref(database, `sessoes/${sessionId}/localizacoes`);
+        const locationsUnsub = onValue(
+            locationsRef,
+            (snap) => {
+                const data = snap.val() || {};
+                const list: RemoteLocation[] = Object.entries(data).map(([pid, raw]) => {
+                    const v = raw as Omit<RemoteLocation, 'playerId'>;
+                    return { playerId: pid, ...v };
+                });
+                setLocations(list);
+            },
+            (err) => console.error('[Session] localizacoes listener error', err),
+        );
+
         return () => {
             sessionUnsub();
             questionsUnsub();
             cardsUnsub();
+            locationsUnsub();
         };
     }, [sessionId]);
 
@@ -240,6 +268,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
     }, [sessionId]);
 
+    const updateLocation = useCallback(async (lat: number, lng: number) => {
+        if (!sessionId || !playerId) return;
+        const me = players[playerId];
+        const effectiveName = me?.name || playerName;
+        const effectiveRole = me?.role || role;
+        if (!effectiveRole) return;
+        try {
+            await set(ref(database, `sessoes/${sessionId}/localizacoes/${playerId}`), {
+                name: effectiveName,
+                role: effectiveRole,
+                lat,
+                lng,
+                updatedAt: Date.now(),
+            });
+        } catch (err) {
+            console.error('[Session] updateLocation error', err);
+        }
+    }, [sessionId, playerId, players, playerName, role]);
+
     const reportUsedCard = useCallback(async (cardId: number, isCurse: boolean): Promise<string | null> => {
         if (!sessionId || !playerId) {
             console.warn('[Session] reportUsedCard ignored: sessionId or playerId missing', { sessionId, playerId });
@@ -262,9 +309,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     const value: SessionCtx = {
         sessionId, playerId, playerName, role, status, hiderTime, players,
-        questions, usedCards,
+        questions, usedCards, locations,
         createSession, joinSession, leaveSession, startGame,
-        askQuestion, answerQuestion, reportUsedCard,
+        askQuestion, answerQuestion, reportUsedCard, updateLocation,
     };
 
     return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

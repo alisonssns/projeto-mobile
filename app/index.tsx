@@ -73,21 +73,6 @@ export default function Index() {
                 autoCapitalize="characters"
             />
 
-            <View style={styles.roleRow}>
-                <Pressable
-                    onPress={() => setJoinRole('seeker')}
-                    style={[styles.roleBtn, joinRole === 'seeker' && styles.roleActive]}
-                >
-                    <Text style={[styles.roleText, joinRole === 'seeker' && styles.roleTextActive]}>Seeker</Text>
-                </Pressable>
-                <Pressable
-                    onPress={() => setJoinRole('hider')}
-                    style={[styles.roleBtn, joinRole === 'hider' && styles.roleActive]}
-                >
-                    <Text style={[styles.roleText, joinRole === 'hider' && styles.roleTextActive]}>Hider</Text>
-                </Pressable>
-            </View>
-
             <Pressable onPress={handleEntrar} style={styles.primaryButton}>
                 <Text style={styles.primaryButtonText}>Entrar na Sala</Text>
             </Pressable>

@@ -6,6 +6,7 @@ import { GameProvider } from "../contexts/GameContext";
 import { useSession } from "../contexts/SessionContext";
 import GlobalModals from "../components/GlobalModals";
 import PreGameOverlay from "../components/PreGameOverlay";
+import LocationSync from "../components/LocationSync";
 
 export default function RootLayout() {
     const { role, sessionId } = useSession();
@@ -81,6 +82,7 @@ export default function RootLayout() {
                 </Tabs>
                 <GlobalModals />
                 <PreGameOverlay />
+                <LocationSync />
             </View>
         </GameProvider>
     );

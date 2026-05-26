@@ -19,6 +19,7 @@ export type AnsweredQuestion = {
     label?: string;
     description: string;
     answer: string;
+    seekerInput?: string;
     askedBy?: string;
     timestamp: number;
 };
@@ -80,6 +81,7 @@ function buildAnsweredFromRemote(rq: RemoteQuestion): AnsweredQuestion {
         label: item?.label,
         description: item?.description || '',
         answer: rq.answer || '',
+        seekerInput: rq.seekerInput,
         askedBy: rq.askedBy,
         timestamp: rq.createdAt,
     };
