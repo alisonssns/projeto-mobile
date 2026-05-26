@@ -20,13 +20,15 @@ export default function QuestionTab({ title, subTitle, questions, color, page_im
         setInputValue("");
     }, [selected]);
 
-    const handleUsar = () => {
+    const handleUsar = async () => {
         if (selected === null) return;
         const item = questions[selected];
-        useQuestion({
+        const idx = selected;
+        setSelected(null);
+        await useQuestion({
             categoryTitle: title,
             color,
-            index: selected,
+            index: idx,
             image: item.image,
             text: item.text,
             label: item.label,
@@ -34,7 +36,6 @@ export default function QuestionTab({ title, subTitle, questions, color, page_im
             answer: inputValue,
             timestamp: Date.now(),
         });
-        setSelected(null);
     };
 
     return (

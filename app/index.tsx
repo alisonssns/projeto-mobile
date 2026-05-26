@@ -1,112 +1,142 @@
 import { router } from "expo-router";
-import { Image, Pressable, Text, View, Alert, TextInput } from "react-native";
-import { database } from '../firebaseConfig';
-import { ref, set, get, update, child, onValue } from 'firebase/database';
-import React, { useState } from 'react';
-
-
+import { Image, Pressable, Text, View, Alert, TextInput, StyleSheet } from "react-native";
+import { useState } from 'react';
+import { useSession, Role } from './contexts/SessionContext';
 
 export default function Index() {
-	const [codigoSala, setCodigoSala] = useState('');
-	
-	//Função para criar a sala
-	async function criarSala(){
-		try {
-			//Referencia o arquivo do banco de dados, firebaseConfig.js
-			const bancoDados = ref(database);
-			let salaCriada = false;
-			//Caracteres possiveis na geração do ID
-			const valores = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-			let ID = '';
-			//Loop para garantir q ids não se repitam
-			while(!salaCriada){
-				ID = '';
-				//Gerador
-				for(let i = 0; i < 6; i++){
-					ID += valores.charAt(Math.floor(Math.random() * valores.length));
-				}
-				//Ve se o id gerado já esta em uso
-				const IDexistente = await get(child(bancoDados, `sessoes/${ID}`));
-				//Se não estiver ele vai criar a "sessão"
-				if(!IDexistente.exists()){
-					await set(ref(database, `sessoes/${ID}`), {
-						//id do dispositivo do host, da pra trocar pro login dele
-						host: "auth.currentUser.uid",
-						//Status da sala
-						status: "PREPARAÇÃO",
-						//Id da sala
-						id: ID,
-						//Data da criação da sala, pode ser usado para fechar automaticamente sala a muito tempo abertas
-						data: Date.now()
-					});
-					salaCriada = true;
-				}
-			}
-			router.push('/(tabs)/mapa');
-			return ID;
-		}
-		catch(error){
-			Alert.alert("Erro.", "Erro ao criar a sala, tente novamente.");
-		}
-	}
-	
-	//Função para entrar na sala
-	async function entrarSala(){
-		//joga tudo pra maiusculo
-		const ID = codigoSala.trim().toUpperCase();
-		//pra avisar para o usuario q tem q ter 6 caracteres
-		if(ID.length !== 6){
-			Alert.alert("Atenção", "Codigo deve ter 6 caracteres.");
-			return;
-		}
-		try{
-			//referencia o banco
-			const bancoDados = ref(database);
-			//ve se existe uma sala com o id inserido
-			const salaCriada = await get(child(bancoDados, `sessoes/${ID}`));
-			if(!salaCriada.exists()){
-				Alert.alert("Erro", "Sala inexistente");
-				return;
-			}
-			
-			//Se insere na sessão
-			await update(ref(database), { 
-				[`sessoes/${ID}/jogadores/${"nomeUsuario"}`]: {
-					id: ID,
-				}
-			});
-			router.push("/(tabs)/mapa");
-		}
-		catch(error){
-			Alert.alert("Erro", "Tente novamente.");
-		}
-	}
-	
-  return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
+    const [codigoSala, setCodigoSala] = useState('');
+    const [nome, setNome] = useState('');
+    const [joinRole, setJoinRole] = useState<Role>('seeker');
+    const { createSession, joinSession } = useSession();
 
-      <Image
-        source={require('../assets/images/hideseek.png')}
-        resizeMode='contain'
-        style={{ width: 300, height: 300 }}
-      />
-      
-      <Pressable onPress={criarSala} style={{ backgroundColor: '#466cbc', padding: 10, borderRadius: 10 }}>
-      	<Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Criar uma Sala</Text>
-      </Pressable>
-      
-      <Pressable onPress={entrarSala} style={{ backgroundColor: '#466cbc', padding: 10, borderRadius: 10 }}>
-      	<Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Entrar em uma sala</Text>
-      </Pressable>
-      
-      <TextInput style={{height: 50}} placeholder="Código da Sala" maxLength={6} value={codigoSala} onChangeText={setCodigoSala}/>
-      
-    </View>
-  );
+    const validarNome = () => {
+        if (!nome.trim()) {
+            Alert.alert('Atenção', 'Digite seu nome.');
+            return false;
+        }
+        return true;
+    };
+
+    const handleCriar = async () => {
+        if (!validarNome()) return;
+        const id = await createSession(nome.trim());
+        if (id) {
+            Alert.alert('Sala criada', `Código: ${id}\nVocê é o Hider.`);
+            router.push('/(tabs)/mapa');
+        } else {
+            Alert.alert('Erro', 'Não foi possível criar a sala.');
+        }
+    };
+
+    const handleEntrar = async () => {
+        if (!validarNome()) return;
+        const id = codigoSala.trim().toUpperCase();
+        if (id.length !== 6) {
+            Alert.alert('Atenção', 'Código deve ter 6 caracteres.');
+            return;
+        }
+        const ok = await joinSession(id, nome.trim(), joinRole);
+        if (ok) {
+            router.push('/(tabs)/mapa');
+        } else {
+            Alert.alert('Erro', 'Sala inexistente ou erro ao entrar.');
+        }
+    };
+
+    return (
+        <View style={styles.container}>
+            <Image
+                source={require('../assets/images/hideseek.png')}
+                resizeMode="contain"
+                style={styles.logo}
+            />
+
+            <TextInput
+                style={styles.input}
+                placeholder="Seu nome"
+                value={nome}
+                onChangeText={setNome}
+            />
+
+            <Pressable onPress={handleCriar} style={styles.primaryButton}>
+                <Text style={styles.primaryButtonText}>Criar Sala (Hider)</Text>
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <TextInput
+                style={styles.input}
+                placeholder="Código da Sala"
+                maxLength={6}
+                value={codigoSala}
+                onChangeText={setCodigoSala}
+                autoCapitalize="characters"
+            />
+
+            <View style={styles.roleRow}>
+                <Pressable
+                    onPress={() => setJoinRole('seeker')}
+                    style={[styles.roleBtn, joinRole === 'seeker' && styles.roleActive]}
+                >
+                    <Text style={[styles.roleText, joinRole === 'seeker' && styles.roleTextActive]}>Seeker</Text>
+                </Pressable>
+                <Pressable
+                    onPress={() => setJoinRole('hider')}
+                    style={[styles.roleBtn, joinRole === 'hider' && styles.roleActive]}
+                >
+                    <Text style={[styles.roleText, joinRole === 'hider' && styles.roleTextActive]}>Hider</Text>
+                </Pressable>
+            </View>
+
+            <Pressable onPress={handleEntrar} style={styles.primaryButton}>
+                <Text style={styles.primaryButtonText}>Entrar na Sala</Text>
+            </Pressable>
+        </View>
+    );
 }
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+        gap: 10,
+    },
+    logo: { width: 220, height: 220, marginBottom: 8 },
+    input: {
+        width: '100%',
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 8,
+        padding: 12,
+        fontSize: 14,
+        backgroundColor: '#fff',
+    },
+    primaryButton: {
+        backgroundColor: '#466cbc',
+        paddingVertical: 12,
+        borderRadius: 10,
+        width: '100%',
+        alignItems: 'center',
+    },
+    primaryButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+    divider: {
+        width: '100%',
+        height: 1,
+        backgroundColor: '#ddd',
+        marginVertical: 8,
+    },
+    roleRow: { flexDirection: 'row', gap: 10, width: '100%' },
+    roleBtn: {
+        flex: 1,
+        paddingVertical: 10,
+        borderRadius: 8,
+        borderWidth: 2,
+        borderColor: '#466cbc',
+        alignItems: 'center',
+    },
+    roleActive: { backgroundColor: '#466cbc' },
+    roleText: { color: '#466cbc', fontWeight: '700' },
+    roleTextActive: { color: '#fff' },
+});

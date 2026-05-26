@@ -3,9 +3,14 @@ import { Tabs } from "expo-router";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { GameProvider } from "../contexts/GameContext";
+import { useSession } from "../contexts/SessionContext";
 import GlobalModals from "../components/GlobalModals";
 
 export default function RootLayout() {
+    const { role } = useSession();
+    const isHider = role === 'hider';
+    const isSeeker = role === 'seeker';
+
     return (
         <GameProvider>
             <View style={{ flex: 1 }}>
@@ -23,6 +28,7 @@ export default function RootLayout() {
                         options={{
                             title: "Perguntas",
                             headerShown: true,
+                            href: isHider ? null : "/perguntas",
                             tabBarIcon: () => <FontAwesome6 name="question" size={24} color="#727272" />,
                         }}
                     />
@@ -39,6 +45,7 @@ export default function RootLayout() {
                         options={{
                             title: "Cartas",
                             headerShown: true,
+                            href: isSeeker ? null : "/deck",
                             tabBarIcon: () => <MaterialCommunityIcons name="cards" size={24} color="#727272" />,
                         }}
                     />

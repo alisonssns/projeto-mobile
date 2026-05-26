@@ -1,4 +1,5 @@
-import { View, Text, Image, Modal, Pressable, TouchableOpacity, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View, Text, Image, Modal, Pressable, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import { useGame } from '../contexts/GameContext';
 import { CARD_ASSETS } from '../utils/cardsLogic';
 
@@ -10,6 +11,7 @@ export default function GlobalModals() {
         dismissPergunta,
         dismissResposta,
         dismissCurse,
+        submitAnswer,
     } = useGame();
 
     const pendente = perguntasPendentes[0];
@@ -21,10 +23,25 @@ export default function GlobalModals() {
     else if (respondida) modalType = 'respondida';
     else if (curse) modalType = 'curse';
 
+    const [answerInput, setAnswerInput] = useState('');
+
+    useEffect(() => {
+        setAnswerInput('');
+    }, [pendente?.id, pendente?.index]);
+
     const dismiss = () => {
         if (modalType === 'pendente') dismissPergunta();
         else if (modalType === 'respondida') dismissResposta();
         else if (modalType === 'curse') dismissCurse();
+    };
+
+    const handleHiderAnswer = async () => {
+        if (!pendente?.id) {
+            dismissPergunta();
+            return;
+        }
+        await submitAnswer(pendente.id, answerInput.trim());
+        dismissPergunta();
     };
 
     const renderPreview = (q: { image?: any; text?: string; label?: string; color: string }) => (
@@ -45,7 +62,7 @@ export default function GlobalModals() {
             animationType="fade"
             onRequestClose={dismiss}
         >
-            <Pressable style={styles.backdrop} onPress={dismiss}>
+            <Pressable style={styles.backdrop} onPress={modalType === 'pendente' ? undefined : dismiss}>
                 <Pressable style={styles.content} onPress={(e) => e.stopPropagation()}>
                     {modalType === 'pendente' && pendente && (
                         <>
@@ -56,6 +73,19 @@ export default function GlobalModals() {
                                 {pendente.label ? ` (${pendente.label})` : ''}
                             </Text>
                             <Text style={styles.description}>{pendente.description}</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={answerInput}
+                                onChangeText={setAnswerInput}
+                                placeholder="Sua resposta"
+                                placeholderTextColor="#aaa"
+                            />
+                            <TouchableOpacity
+                                style={[styles.dismissButton, { backgroundColor: pendente.color }]}
+                                onPress={handleHiderAnswer}
+                            >
+                                <Text style={styles.dismissText}>Responder</Text>
+                            </TouchableOpacity>
                         </>
                     )}
 
@@ -72,6 +102,9 @@ export default function GlobalModals() {
                                 <Text style={styles.answerLabel}>Resposta:</Text>
                                 <Text style={styles.answerText}>{respondida.answer || '—'}</Text>
                             </View>
+                            <TouchableOpacity style={styles.dismissButton} onPress={dismiss}>
+                                <Text style={styles.dismissText}>OK</Text>
+                            </TouchableOpacity>
                         </>
                     )}
 
@@ -83,12 +116,11 @@ export default function GlobalModals() {
                                 style={styles.curseImage}
                                 resizeMode="contain"
                             />
+                            <TouchableOpacity style={[styles.dismissButton, { backgroundColor: '#7a2d8b' }]} onPress={dismiss}>
+                                <Text style={styles.dismissText}>OK</Text>
+                            </TouchableOpacity>
                         </>
                     )}
-
-                    <TouchableOpacity style={styles.dismissButton} onPress={dismiss}>
-                        <Text style={styles.dismissText}>OK</Text>
-                    </TouchableOpacity>
                 </Pressable>
             </Pressable>
         </Modal>
@@ -157,6 +189,17 @@ const styles = StyleSheet.create({
         color: '#666',
         textAlign: 'center',
         fontStyle: 'italic',
+        marginBottom: 12,
+    },
+    input: {
+        width: '100%',
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        fontSize: 14,
+        color: '#222',
         marginBottom: 12,
     },
     answerBox: {

@@ -73,14 +73,12 @@ export default function App() {
     visibleCards.push(i);
   }
 
-  const handleUsarCarta = () => {
+  const handleUsarCarta = async () => {
     if (modalCard === null) return;
-    usarCarta(modalCard);
-    useCard(modalCard);
-    if (modalCard >= 12) {
-      enqueueCurse({ cardIndex: modalCard });
-    }
+    const idx = modalCard;
+    usarCarta(idx);
     setModalCard(null);
+    await useCard(idx);
   };
 
   const testPergunta = () => {
